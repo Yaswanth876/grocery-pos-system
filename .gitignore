@@ -1,0 +1,39 @@
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+build/
+.env
+.env.*.local
+.DS_Store
+
+# React / Vite
+*.local
+
+# Python / Backend
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+PIP-log.txt
+PIP-requirements.txt
+instance/
+.webassets-cache
+
+# IDEs / Environments
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# General
+coverage/
+.DS_Store
+*.log
