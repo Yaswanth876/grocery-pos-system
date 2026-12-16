@@ -27,7 +27,7 @@ function unwrapResponse(response) {
 
 function getErrorMessage(error, fallbackMessage) {
   if (!error?.response && error?.message === "Network Error") {
-    return "Network error: unable to reach backend API. Ensure Flask server is running on port 5000."
+    return "Network error: unable to reach backend API."
   }
 
   return (

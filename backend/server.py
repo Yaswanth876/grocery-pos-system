@@ -1,3 +1,6 @@
+import os
+from re import fullmatch
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 import mysql.connector
@@ -8,7 +11,17 @@ import units_dao
 from sql_connection import get_sql_connection
 
 app = Flask(__name__)
-CORS(app, resources={r"/*": {"origins": "*"}})
+origins = [origin.strip().rstrip("/") for origin in os.getenv("CORS_ORIGINS", "").split(",")
+           if origin.strip()]
+if any(not fullmatch(r"https?://[a-zA-Z0-9.-]+(:[0-9]+)?", origin) for origin in origins):
+    raise RuntimeError("CORS_ORIGINS must contain exact HTTP or HTTPS origins.")
+if origins:
+    CORS(app, origins=origins, always_send=False)
+
+
+@app.get("/health")
+def health():
+    return jsonify(status="ok")
 
 
 def success_response(data, status_code=200):
@@ -28,9 +41,9 @@ def error_response(message, status_code=400):
 def get_connection():
     try:
         return get_sql_connection()
-    except mysql.connector.Error as error:
-        # Keep API process alive even when DB is unavailable.
-        raise RuntimeError(f"Database connection failed: {error}") from error
+    except (mysql.connector.Error, KeyError, ValueError, OSError, RuntimeError) as error:
+        app.logger.error("Database connection failed (%s)", type(error).__name__)
+        raise RuntimeError("Database unavailable.") from error
 
 
 def get_json_payload():
@@ -60,9 +73,10 @@ def get_units():
     except RuntimeError as error:
         return error_response(str(error), 503)
     except Exception as error:
-        return error_response(f"Failed to fetch units: {error}", 500)
+        app.logger.error("Request failed (%s)", type(error).__name__)
+        return error_response("Failed to fetch units.", 500)
     finally:
-        if connection and connection.is_connected():
+        if connection is not None:
             connection.close()
 
 
@@ -76,9 +90,10 @@ def get_products():
     except RuntimeError as error:
         return error_response(str(error), 503)
     except Exception as error:
-        return error_response(f"Failed to fetch products: {error}", 500)
+        app.logger.error("Request failed (%s)", type(error).__name__)
+        return error_response("Failed to fetch products.", 500)
     finally:
-        if connection and connection.is_connected():
+        if connection is not None:
             connection.close()
 
 
@@ -117,9 +132,10 @@ def insert_product():
     except ValueError as error:
         return error_response(str(error), 400)
     except Exception as error:
-        return error_response(f"Failed to create product: {error}", 500)
+        app.logger.error("Request failed (%s)", type(error).__name__)
+        return error_response("Failed to create product.", 500)
     finally:
-        if connection and connection.is_connected():
+        if connection is not None:
             connection.close()
 
 
@@ -133,9 +149,10 @@ def get_all_orders():
     except RuntimeError as error:
         return error_response(str(error), 503)
     except Exception as error:
-        return error_response(f"Failed to fetch orders: {error}", 500)
+        app.logger.error("Request failed (%s)", type(error).__name__)
+        return error_response("Failed to fetch orders.", 500)
     finally:
-        if connection and connection.is_connected():
+        if connection is not None:
             connection.close()
 
 
@@ -167,9 +184,10 @@ def insert_order():
     except ValueError as error:
         return error_response(str(error), 400)
     except Exception as error:
-        return error_response(f"Failed to create order: {error}", 500)
+        app.logger.error("Request failed (%s)", type(error).__name__)
+        return error_response("Failed to create order.", 500)
     finally:
-        if connection and connection.is_connected():
+        if connection is not None:
             connection.close()
 
 
@@ -202,12 +220,13 @@ def delete_product():
     except ValueError as error:
         return error_response(str(error), 400)
     except Exception as error:
-        return error_response(f"Failed to delete product: {error}", 500)
+        app.logger.error("Request failed (%s)", type(error).__name__)
+        return error_response("Failed to delete product.", 500)
     finally:
-        if connection and connection.is_connected():
+        if connection is not None:
             connection.close()
 
 
 if __name__ == "__main__":
     print("Starting Python Flask Server For Grocery Store Management System")
-    app.run(port=5000)
+    app.run(port=int(os.getenv("PORT", "5000")), debug=False)
